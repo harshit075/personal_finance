@@ -1,0 +1,124 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String    @id @default(uuid())
+  name             String
+  email            String    @unique
+  passwordHash     String    @map("password_hash")
+  role             String    @default("user")
+  emailVerifiedAt  DateTime? @map("email_verified_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  income           Income[]
+  expenses         Expense[]
+  budgets          Budget[]
+  investments      Investment[]
+  goals            Goal[]
+  refreshTokens    RefreshToken[]
+  @@index([role])
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  tokenHash String    @map("token_hash")
+  revokedAt DateTime? @map("revoked_at")
+  expiresAt DateTime  @map("expires_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model Income {
+  id         String     @id @default(uuid())
+  userId     String     @map("user_id")
+  amount     Decimal    @db.Decimal(14, 2)
+  source     String
+  incomeType String     @default("other") @map("income_type")
+  date       DateTime   @db.Date
+  createdAt  DateTime   @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+  @@map("income")
+}
+
+model Expense {
+  id          String          @id @default(uuid())
+  userId      String          @map("user_id")
+  category    String
+  amount      Decimal         @db.Decimal(14, 2)
+  description String?
+  date        DateTime        @db.Date
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+  @@index([userId, category, date])
+  @@map("expenses")
+}
+
+model Budget {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  month       DateTime @db.Date
+  limitAmount Decimal  @db.Decimal(14, 2) @map("limit_amount")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, month])
+  @@map("budgets")
+}
+
+model Investment {
+  id            String              @id @default(uuid())
+  userId        String              @map("user_id")
+  assetType     String              @default("other") @map("asset_type")
+  assetName     String              @map("asset_name")
+  symbol        String?
+  quantity      Decimal             @db.Decimal(18, 8)
+  purchasePrice Decimal             @db.Decimal(14, 4) @map("purchase_price")
+  currentPrice  Decimal             @db.Decimal(14, 4) @map("current_price")
+  purchaseDate  DateTime?           @db.Date @map("purchase_date")
+  createdAt     DateTime            @default(now()) @map("created_at")
+  updatedAt     DateTime            @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("investments")
+}
+
+model Goal {
+  id           String   @id @default(uuid())
+  userId       String   @map("user_id")
+  goalName     String   @map("goal_name")
+  targetAmount Decimal  @db.Decimal(14, 2) @map("target_amount")
+  savedAmount  Decimal  @db.Decimal(14, 2) @default(0) @map("saved_amount")
+  deadline     DateTime? @db.Date
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("goals")
+}
+
