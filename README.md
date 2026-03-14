@@ -115,7 +115,7 @@ Services:
 
 Set these on the EC2 host (or an `.env` file in the same folder used by docker compose):
 - `DOCKERHUB_USERNAME`
-- `POSTGRES_PASSWORD`
+- `MSSQL_SA_PASSWORD`
 - `JWT_ACCESS_SECRET`
 - `JWT_REFRESH_SECRET`
 - `APP_ORIGIN`
@@ -178,24 +178,76 @@ Workflow: `.github/workflows/ci-cd.yml`
 
 ### Required GitHub Secrets
 
-- `DOCKERHUB_USERNAME`
-- `DOCKERHUB_TOKEN`
-- `EC2_HOST`
-- `EC2_USER`
-- `EC2_SSH_KEY`
-- `REPO_SSH_URL` (SSH clone URL for this repo, used on EC2)
-- `POSTGRES_PASSWORD`
-- `JWT_ACCESS_SECRET`
-- `JWT_REFRESH_SECRET`
-- `APP_ORIGIN`
-- `EMAIL_VERIFY_BASE_URL`
-- `COOKIE_DOMAIN` (optional)
-- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` (optional)
+| Secret | Description |
+|---|---|
+| `DOCKERHUB_USERNAME` | Docker Hub username |
+| `DOCKERHUB_TOKEN` | Docker Hub access token |
+| `EC2_HOST` | Production server IP / hostname |
+| `EC2_USER` | SSH login user (e.g. `ubuntu`) |
+| `EC2_SSH_KEY` | SSH private key (PEM) |
+| `REPO_SSH_URL` | Git SSH URL for server-side clone |
+| `MSSQL_SA_PASSWORD` | SQL Server SA password |
+| `JWT_ACCESS_SECRET` | ≥ 32-char JWT access secret |
+| `JWT_REFRESH_SECRET` | ≥ 32-char JWT refresh secret |
+| `APP_ORIGIN` | Public frontend URL (`https://…`) |
+| `EMAIL_VERIFY_BASE_URL` | Email verification base URL |
+| `COOKIE_DOMAIN` | Cookie domain (optional) |
+| `SMTP_HOST/PORT/USER/PASS/FROM` | SMTP config (optional) |
 
 ### EC2 host prerequisites
 
 - Docker + Docker Compose installed
 - Ports open (at minimum): 80 (app), optionally 3000 (Grafana), 9090 (Prometheus)
+
+## CI/CD to EC2 (GitLab CI/CD)
+
+Pipeline: `.gitlab-ci.yml` (repository root)
+
+### Pipeline stages
+
+| Stage | Jobs | Runs on |
+|---|---|---|
+| `test` | `frontend:build`, `backend:build` | every push / MR |
+| `docker-build` | `backend:docker`, `frontend:docker` | `main` branch only |
+| `deploy` | `deploy:ec2` | `main` branch only |
+
+### Required GitLab CI/CD Variables
+
+Add these under **Settings → CI/CD → Variables** in your GitLab project.
+Mark secrets as **Masked** (and optionally Protected).
+
+| Variable | Description |
+|---|---|
+| `DOCKERHUB_USERNAME` | Docker Hub username |
+| `DOCKERHUB_TOKEN` | Docker Hub access token [masked] |
+| `EC2_HOST` | Production server IP / hostname |
+| `EC2_USER` | SSH login user (e.g. `ubuntu`) |
+| `EC2_SSH_KEY` | SSH private key (PEM) [masked] |
+| `REPO_SSH_URL` | Git SSH URL for server-side clone |
+| `MSSQL_SA_PASSWORD` | SQL Server SA password [masked] |
+| `JWT_ACCESS_SECRET` | ≥ 32-char JWT access secret [masked] |
+| `JWT_REFRESH_SECRET` | ≥ 32-char JWT refresh secret [masked] |
+| `APP_ORIGIN` | Public frontend URL (`https://…`) |
+| `EMAIL_VERIFY_BASE_URL` | Email verification base URL |
+| `COOKIE_DOMAIN` | Cookie domain (optional) |
+| `SMTP_HOST/PORT/USER/PASS/FROM` | SMTP config (optional) |
+| `GRAFANA_ADMIN_USER` | Grafana admin user (optional, default: admin) |
+| `GRAFANA_ADMIN_PASSWORD` | Grafana admin password (optional) |
+
+### EC2 host prerequisites
+
+- Docker + Docker Compose installed
+- SSH access with the key stored in `EC2_SSH_KEY`
+- Ports open: 80 (app), optionally 3000 (Grafana), 9090 (Prometheus)
+
+### Checking pipeline syntax locally
+
+```bash
+# Requires GitLab Runner installed locally
+gitlab-runner exec docker frontend:build
+```
+
+Or paste `.gitlab-ci.yml` into **CI/CD → Editor** in the GitLab UI to use the built-in linter.
 
 ## Notes / next upgrades (optional)
 
